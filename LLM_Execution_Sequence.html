@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>High-Level Execution Sequence of an Autoregressive LLM</title>
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 0.45in 0.5in;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1a1a1a;
+      line-height: 1.42;
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 0 20px;
+      font-size: 14px;
+    }
+    h1 {
+      font-size: 1.45em;
+      border-bottom: 2px solid #222;
+      padding-bottom: 5px;
+      margin: 0 0 14px 0;
+      letter-spacing: 0.3px;
+    }
+    .phase-header {
+      background-color: #f1f5f9;
+      border-left: 4px solid #0f172a;
+      padding: 6px 12px;
+      margin: 16px 0 10px 0;
+      font-weight: 700;
+      font-size: 0.98em;
+      color: #0f172a;
+      letter-spacing: 0.2px;
+      break-after: avoid;
+    }
+    ol {
+      margin: 0 0 12px 0;
+      padding-left: 24px;
+    }
+    li {
+      margin-bottom: 10px;
+      padding-left: 4px;
+      break-inside: avoid;
+    }
+    code, .shape {
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      background-color: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: #0f172a;
+    }
+    .note-box {
+      background-color: #f8fafc;
+      border-left: 3px solid #334155;
+      padding: 8px 12px;
+      margin-top: 14px;
+      font-size: 0.9em;
+      break-inside: avoid;
+    }
+    footer {
+      margin-top: 14px;
+      padding-top: 6px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.8em;
+      color: #64748b;
+      text-align: right;
+    }
+    @media print {
+      body {
+        margin: 0;
+        padding: 0;
+        max-width: 100%;
+        font-size: 9.8pt;
+        line-height: 1.32;
+      }
+      h1 {
+        font-size: 13pt;
+        margin-bottom: 9px;
+      }
+      .phase-header {
+        margin: 9px 0 7px 0;
+        padding: 4px 10px;
+        font-size: 9.5pt;
+        background-color: #f1f5f9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      .note-box {
+        padding: 6px 10px;
+        margin-top: 9px;
+        font-size: 8.8pt;
+      }
+      footer {
+        margin-top: 10px;
+        padding-top: 5px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>HIGH-LEVEL EXECUTION SEQUENCE OF AN AUTOREGRESSIVE LLM</h1>
+
+  <div class="phase-header">PHASE 1: PREFILL (PROMPT PROCESSING &mdash; MATRIX MODE)</div>
+  <ol>
+    <li>
+      <strong>Tokenization:</strong> Input prompt text is split into a sequence of <em>N</em> discrete integer token IDs using the <strong>model-specific tokenizer</strong> (whose vocabulary maps 1-to-1 to the rows of <strong>W<sub>embed</sub></strong>).
+    </li>
+    <li>
+      <strong>Embedding &amp; Positional Encoding:</strong> Each token ID looks up its dense vector row in the learned embedding matrix (<strong>W<sub>embed</sub></strong>), forming an <span class="shape">N &times; d<sub>model</sub></span> matrix. Position order is encoded either by adding a learned/sinusoidal positional matrix (<strong>P</strong>) at entry, or&mdash;in modern architectures&mdash;by applying <strong>Rotary Position Embeddings (RoPE)</strong> directly to the Query and Key vectors inside each attention head.
+    </li>
+    <li>
+	    <strong>Transformer Block Stack (Prefill Pass):</strong> All <em>N</em> prompt vectors flow simultaneously through every layer's parallel attention heads and feed-forward networks - <strong>as well as the direct residual path</strong> - to produce the final hidden state matrix <strong>X<sub>final</sub></strong> (<span class="shape">N &times; d<sub>model</sub></span>). During this pass, each layer saves its computed Key and Value matrices (<span class="shape">N &times; d<sub>k</sub></span> and <span class="shape">N &times; d<sub>v</sub></span>) into the <strong>KV Cache</strong>.
+    </li>
+  </ol>
+
+  <div class="phase-header">PHASE 2: AUTOREGRESSIVE (AR) DECODE LOOP (TOKEN GENERATION &mdash; VECTOR MODE)</div>
+  <ol start="4">
+    <li>
+      <strong>Logit Projection:</strong> The single <span class="shape">1 &times; d<sub>model</sub></span> vector corresponding to the newest token position is projected back into vocabulary space by multiplying it by the transposed embedding matrix (<strong>W<sub>embed</sub><sup>T</sup></strong>), or a similar-sized learned unembedding matrix, yielding a <span class="shape">1 &times; V<sub>vocab</sub></span> row of raw, unnormalized <strong>logits</strong>.
+    </li>
+    <li>
+      <strong>Probability Normalization:</strong> The raw logits are passed through the <strong>Softmax()</strong> function (optionally scaled by <strong>Temperature</strong>), converting them into a normalized probability distribution across all <em>V<sub>vocab</sub></em> tokens summing to 1.0.
+    </li>
+    <li>
+      <strong>Token Sampling:</strong> The runtime sampler selects one next token ID from that probability distribution using decoding settings such as <strong>Greedy</strong> (argmax), <strong>Top-K</strong>, or <strong>Top-P</strong> sampling.
+    </li>
+    <li>
+      <strong>Single-Vector Re-Entry (Step <em>N+1</em>):</strong> The newly generated token is appended to the sequence (incrementing total length to <strong><em>N+1</em></strong>) and embedded into a single <span class="shape">1 &times; d<sub>model</sub></span> input vector <strong>x<sub>N+1</sub></strong>. Because causal masking prevents past tokens from changing, the processing patth collapses from an <span class="shape">N &times; d<sub>model</sub></span> matrix down to this single <span class="shape">1 &times; d<sub>model</sub></span> vector.
+    </li>
+    <li>
+      <strong>Incremental KV-Cached Forward Pass:</strong> Inside each attention head, <strong>x<sub>N+1</sub></strong> is multiplied by <strong>W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub></strong> to produce only three single-row vectors: <strong>q<sub>N+1</sub></strong>, <strong>k<sub>N+1</sub></strong>, and <strong>v<sub>N+1</sub></strong> (with RoPE applied at index <em>N+1</em>). <strong>k<sub>N+1</sub></strong> and <strong>v<sub>N+1</sub></strong> are appended to the stored <strong>KV Cache</strong> (expanding it to <span class="shape">(N+1) &times; d<sub>k</sub></span>), and <strong>q<sub>N+1</sub></strong> attends across all <em>N+1</em> cached Keys and Values to update <strong>x<sub>N+1</sub></strong> through the rest of the block stack into the next <strong>X<sub>final</sub></strong> vector (<span class="shape">1 &times; d<sub>model</sub></span>).
+    </li>
+    <li>
+      <strong>Termination Check &amp; Loop:</strong> Steps 4 through 8 repeat one token at a time until the model generates its special <strong><code>[EOS]</code> (End-of-Sequence)</strong> stop token or hits the user's maximum output token limit.
+    </li>
+  </ol>
+
+  <div class="note-box">
+    <strong>Why Two Phases?</strong> <strong>Prefill</strong> processes the entire prompt at once via matrix-matrix multiplies (<strong>GEMM</strong>, compute-bound). <strong>AR Decode</strong> processes one <span class="shape">1 &times; d<sub>model</sub></span> vector per tick via vector-matrix multiplies (<strong>GEMV</strong>, memory-bandwidth-bound), trading extra memory for the KV Cache to avoid recomputing past tokens.
+  </div>
+
+  <footer>
+    By Jeff Mason 87104 &bull; Licensed under CC BY 4.0 &mdash; Free to print, share, and adapt with attribution.
+  </footer>
+
+</body>
+</html>
