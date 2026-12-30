@@ -3,8 +3,8 @@
 Two complementary, single-page visual references explaining how causal Large Language Models work—combining a **tabular tensor-dimensions** with a **high-level execution steps** across Prefill and Autoregressive Decode.
 
 ### Live Web Versions (Print-Ready HTML)
-* **[Transformer Architecture Dimension Cheat Sheet](https://jeff-mason.github.io/transformer-dimension-cheatsheet/)** — Table of matrix & vector shapes.
-* **[High-Level Execution Sequence of an Autoregressive LLM](https://jeff-mason.github.io/transformer-dimension-cheatsheet/LLM_Execution_Sequence.html)** — High level steps from tokenization to `[EOS]`.
+* **[Transformer Architecture Dimension Cheat Sheet](https://jeff-mason.github.io/transformer-llm-cheatsheets/)** — Table of matrix & vector shapes.
+* **[High-Level Execution Sequence of an Autoregressive LLM](https://jeff-mason.github.io/transformer-llm-cheatsheets/LLM_Execution_Sequence.html)** — High level steps from tokenization to `[EOS]`.
 
 ---
 
