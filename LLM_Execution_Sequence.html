@@ -120,6 +120,10 @@
     </li>
   </ol>
 
+  <div class="note-box">
+	  <strong>Evolving Role of the Model Vectors</strong> Note that many educational resources says that model vectors gain context as they pass through the transformer. A common example is that the word bank becomes a bank of a river. This is misleading as we can see since a model vector unembeds to the token following the embedded token. Mechanistic interp (<strong>MI</strong>) suggests that the model vectors start as token embeddings, gain context, evolve to vehicles for reasoning in middle layers, and become next token predictors in the final layers.
+  </div>
+
   <div class="phase-header">PHASE 2: AUTOREGRESSIVE (AR) DECODE LOOP (TOKEN GENERATION &mdash; VECTOR MODE)</div>
   <ol start="4">
     <li>
